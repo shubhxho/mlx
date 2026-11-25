@@ -1005,6 +1005,17 @@ class TestOps(mlx_tests.MLXTestCase):
         x = mx.broadcast_to(mx.random.uniform(shape=(2, 1, 8)), (2, 2, 8))
         self.assertTrue(mx.allclose(mx.logsumexp(x), logsumexp(x)))
 
+    def test_logsumexp_many_rows(self):
+        # Enough rows that the CPU kernel splits them across threads.
+        x = mx.random.normal(shape=(64, 33, 512))
+        for inp in [x, x.transpose(1, 0, 2), x.astype(mx.bfloat16)]:
+            expected = np.logaddexp.reduce(
+                np.array(inp.astype(mx.float32)).astype(np.float64), axis=-1
+            )
+            out = mx.logsumexp(inp, axis=-1)
+            tol = 1e-5 if inp.dtype == mx.float32 else 1e-1
+            self.assertTrue(np.allclose(out.astype(mx.float32), expected, atol=tol))
+
     def test_logsumexp_shape(self):
         # A reduction over all axes with keepdims=False must yield a scalar
         # array (), consistent with every other reduction (sum, prod, max, ...).

@@ -38,6 +38,7 @@ def make_cases():
     sort_in = mx.random.normal((1024, 4096), key=k)
     sort_small = mx.random.normal((64, 1024), key=k)
     tok = mx.random.normal((1, 4096), key=k)  # one decoding step
+    logits = mx.random.normal((32, 32000), key=k)
     mx.eval(
         big,
         med,
@@ -57,6 +58,7 @@ def make_cases():
         sort_in,
         sort_small,
         tok,
+        logits,
     )
 
     cases = [
@@ -87,6 +89,8 @@ def make_cases():
         ),
         ("rms_norm 1x4096", lambda: mx.fast.rms_norm(tok, w, 1e-5)),
         ("layer_norm 1x4096", lambda: mx.fast.layer_norm(tok, w, b, 1e-5)),
+        ("logsumexp f32 4096x4096", lambda: mx.logsumexp(big, axis=-1)),
+        ("logsumexp f32 32x32000", lambda: mx.logsumexp(logits, axis=-1)),
         ("transpose copy 4096x4096", lambda: mx.contiguous(big.T)),
         ("transpose copy 1024x1024", lambda: mx.contiguous(med.T)),
         ("swapaxes copy 8x32x512x512", lambda: mx.contiguous(mx.swapaxes(batt, 1, 2))),
