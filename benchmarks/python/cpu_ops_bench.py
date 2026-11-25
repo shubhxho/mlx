@@ -30,11 +30,14 @@ def make_cases():
     b = mx.zeros((4096,))
     batt = mx.random.normal((8, 32, 512, 512), key=k)  # attention scores
     big_bf16 = big.astype(mx.bfloat16)
+    w_bf16 = w.astype(mx.bfloat16)
+    b_bf16 = b.astype(mx.bfloat16)
     cond = big > 0
     table = mx.random.normal((32000, 1024), key=k)
     idx = mx.random.randint(0, 32000, (4096,), key=k)
     sort_in = mx.random.normal((1024, 4096), key=k)
     sort_small = mx.random.normal((64, 1024), key=k)
+    tok = mx.random.normal((1, 4096), key=k)  # one decoding step
     mx.eval(
         big,
         med,
@@ -46,11 +49,14 @@ def make_cases():
         b,
         batt,
         big_bf16,
+        w_bf16,
+        b_bf16,
         cond,
         table,
         idx,
         sort_in,
         sort_small,
+        tok,
     )
 
     cases = [
@@ -74,6 +80,13 @@ def make_cases():
         ("softmax bf16 4096x4096", lambda: mx.softmax(big_bf16, axis=-1)),
         ("rms_norm 4096x4096", lambda: mx.fast.rms_norm(big, w, 1e-5)),
         ("layer_norm 4096x4096", lambda: mx.fast.layer_norm(big, w, b, 1e-5)),
+        ("rms_norm bf16 4096x4096", lambda: mx.fast.rms_norm(big_bf16, w_bf16, 1e-5)),
+        (
+            "layer_norm bf16 4096x4096",
+            lambda: mx.fast.layer_norm(big_bf16, w_bf16, b_bf16, 1e-5),
+        ),
+        ("rms_norm 1x4096", lambda: mx.fast.rms_norm(tok, w, 1e-5)),
+        ("layer_norm 1x4096", lambda: mx.fast.layer_norm(tok, w, b, 1e-5)),
         ("transpose copy 4096x4096", lambda: mx.contiguous(big.T)),
         ("transpose copy 1024x1024", lambda: mx.contiguous(med.T)),
         ("swapaxes copy 8x32x512x512", lambda: mx.contiguous(mx.swapaxes(batt, 1, 2))),
